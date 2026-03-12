@@ -1,0 +1,61 @@
+:root {
+  --bg: #090910;
+  --panel: #121222;
+  --text: #e8e8f2;
+  --accent: #8f42ff;
+  --danger: #ff3d67;
+  --ok: #64f1a5;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: radial-gradient(circle at top, #1a1530 0%, #090910 55%);
+  color: var(--text);
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  gap: 10px;
+}
+
+.hud, .controls {
+  width: min(1100px, 96vw);
+  background: linear-gradient(180deg, #17172c 0%, #10101f 100%);
+  border: 1px solid #2a2a45;
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+}
+
+#stats {
+  color: #cfd4ff;
+  margin-top: 4px;
+}
+
+#hint {
+  margin-top: 6px;
+  color: #f4bd6a;
+  min-height: 20px;
+}
+
+canvas {
+  width: min(1100px, 96vw);
+  height: auto;
+  border: 1px solid #2f2f4e;
+  border-radius: 12px;
+  image-rendering: pixelated;
+  background: linear-gradient(180deg, #23133d 0%, #0f1a2e 48%, #101117 100%);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+}
+
+.controls h3 {
+  margin: 0 0 6px;
+  color: #d4b8ff;
+}
+
+.controls p {
+  margin: 4px 0;
+  color: #c0c6eb;
+}
