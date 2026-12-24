@@ -1,16 +1,18 @@
 """Bat (InSpace) gerado por código no Blender.
 
-Uso: python bat.py <pasta_de_saida> [--rapido]   (com o módulo bpy instalado)
+Uso: python bat.py <pasta_de_saida> [--folha 03-vestimentas.png] [--rapido]
+Precisa de bpy; com --folha, também de opencv-python-headless e numpy.
 Medidas tiradas em pixels da vista frontal da folha 03-vestimentas reduzida para 1600 px.
 +X é a esquerda anatômica (braço de nanorrobôs); -Y é a frente.
 """
 import math
+import os
 import random
 import sys
 
 import bpy  # precisa vir antes: registra bmesh e mathutils
 import bmesh
-from mathutils import Vector
+from mathutils import Vector, noise
 
 ESCALA = 1.86 / 947  # metros por pixel: 947 px do topo do capacete à sola
 CX, CHAO = 240, 975
@@ -58,7 +60,7 @@ def material(nome, cor, rugoso=0.5, metal=0.0, brilho=None, forca=0.0, relevo=0.
     return m
 
 
-PLACA = material('placa grafite', (0.055, 0.058, 0.064), 0.42, 0.75, relevo=0.04, escala=140)
+PLACA = material('placa grafite', (0.055, 0.058, 0.064), 0.42, 0.75, relevo=0.25, escala=55)
 PLACA2 = material('placa escura', (0.03, 0.032, 0.036), 0.5, 0.6, relevo=0.06, escala=120)
 TECIDO = material('tecido tecnico', (0.012, 0.012, 0.014), 0.85, relevo=0.6, escala=260)
 COURO = material('faixa ferrugem', (0.19, 0.062, 0.018), 0.65, relevo=0.7, escala=90)
@@ -440,10 +442,39 @@ def luz(nome, pos, energia, cor, tam=1.5):
     o.rotation_euler = (Vector((0, 0, 1.0)) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
 
 
+def dobras():
+    """Amassados no tecido: mais fortes onde o corpo dobra."""
+    random.seed(11)
+    for o in list(cena.collection.objects):
+        if o.type != 'MESH' or not o.data.materials or o.data.materials[0] != TECIDO or o.name.startswith(('dedo', 'polegar', 'palma', 'sola')):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True, smooth=0.6)
+        bm.normal_update()
+        for v in bm.verts:
+            z = v.co.z
+            junta = max(math.exp(-((z - Z(py)) / 0.06) ** 2) for py in (330, 430, 500, 690, 900))
+            p = v.co
+            onda = noise.noise(Vector((p.x * 22, p.y * 22, p.z * 48))) + 0.5 * noise.noise(p * 70)
+            v.co += v.normal * onda * (0.0025 + 0.0065 * junta)
+        bm.to_mesh(o.data)
+        bm.free()
+
+
 def main():
     saida = sys.argv[1]
     rapido = '--rapido' in sys.argv
-    bpy.ops.export_scene.gltf(filepath=f'{saida}/bat.glb', export_format='GLB', export_apply=True)
+    dobras()
+    if '--folha' in sys.argv:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from pintar import pintar
+        fora = (VISOR, ENERGIA, NANO, COURO, FIVELA)
+        alvos = [o for o in cena.collection.objects if o.type == 'MESH' and o.data.materials[0] not in fora and not o.name.startswith('ombreira')]
+        pintar(alvos, sys.argv[sys.argv.index('--folha') + 1], saida, ESCALA, CX, CHAO,
+               {'frente': (30, 420), 'lado': (390, 665), 'costas': (740, 1100)}, M(78), 1024 if rapido else 4096)
+    bpy.ops.export_scene.gltf(filepath=f'{saida}/bat.glb', export_format='GLB', export_apply=True,
+                              export_image_format='JPEG', export_image_quality=88)
 
     mundo = bpy.data.worlds.new('cinza')
     mundo.use_nodes = True
