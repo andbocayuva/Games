@@ -129,7 +129,7 @@
       return wrap(`${splash}<div class="sheet">
         <div class="face">${face(h)}</div>
         <div><h2>${esc(h.name)} <em>"${esc(h.alias)}"</em></h2>
-          <p>${race(h)} · ${D.TRAITS[h.trait].name}<br><b>${power(h)}</b>${h.effect ? `: ${h.effect}.<br><small>Fraqueza: ${h.weakness}</small>` : ''}<br><small>Antes da nave, ${esc(h.past)}.</small></p>
+          <p>${race(h)} · ${D.TRAITS[h.trait].name}<br><b>${power(h)}</b>${h.effect ? `: ${h.effect}.<br><small>Fraqueza: ${h.weakness}</small>` : ''}<br><small>${h.story ? esc(h.story) : `Antes da nave, ${esc(h.past)}.`}</small></p>
           ${tag(h)} <small>nível ${h.level} · ${h.xp}/30 XP · ${status(h)}</small>
           <div class="align"><span>Vilão</span><i style="--v:${(h.align + 100) / 2}%"></i><span>Herói</span></div>
           ${bar('Lealdade', h.loyalty, h.loyalty < 30 ? 'low' : '')}${bar('Energia', h.energy, '')}
