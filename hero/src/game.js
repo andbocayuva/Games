@@ -116,7 +116,7 @@
   const capacity = (s) => s.rooms.dorm * 2;
   const findHero = (s, id) => s.heroes.find((h) => h.id === id);
   const alignLabel = (n) => (n > 30 ? 'Herói' : n < -30 ? 'Vilão' : 'Anti-herói');
-  const canAct = (h) => !!h && !h.busy && !h.injured && h.energy >= 25;
+  const canAct = (h, cost = COST.explore) => !!h && !h.busy && !h.injured && h.energy >= cost;
 
   function teamStats(heroes) {
     return D.STATS.map((_, i) => Math.min(10, heroes.reduce((sum, h) => sum + h.stats[i], 0)));
@@ -160,7 +160,7 @@
     const team = [...new Set(heroIds)].map((id) => findHero(s, id));
     if (!team.length || team.length !== heroIds.length) return no('Escolha heróis diferentes para a equipe.');
     if (team.length > m.slots) return no(`Essa missão leva no máximo ${m.slots}.`);
-    if (!team.every(canAct)) return no('Há herói cansado, ferido ou ocupado na equipe.');
+    if (!team.every((h) => canAct(h, COST.mission))) return no('Há herói cansado, ferido ou ocupado na equipe.');
 
     const refuses = m.dirty && team.find((h) => h.align > 30);
     if (refuses) return no(`${refuses.name} se recusa a fazer esse serviço.`);

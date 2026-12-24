@@ -141,7 +141,7 @@
       const chance = team.length ? Math.round(Game.successChance(m.req, team, m.kind) * 100) : 0;
       return wrap(`<h2>${esc(m.title)}</h2><p>${m.kind === 'altruista' ? 'Um Herói na equipe dá +10%.' : 'Um Vilão na equipe dá +10%, mas pode embolsar parte do pagamento.'}${m.dirty ? ' <b>Heróis se recusam a ir.</b>' : ''}</p><p>Até ${m.slots} heróis. Vermelho é o que a missão pede; azul é a sua equipe.</p>
         <div class="brief">${Art.radar(m.req, team.length ? Game.teamStats(team) : null)}<div class="chance"><b>${chance}%</b><span>chance de sucesso</span></div></div>
-        <div class="cards small">${state.heroes.map((x) => card(x, 'toggle', `${ui.team.includes(x.id) ? 'on' : ''} ${Game.canAct(x) ? '' : 'off'}`)).join('') || '<p class="empty">Sem heróis. Recrute em Explorar.</p>'}</div>
+        <div class="cards small">${state.heroes.map((x) => card(x, 'toggle', `${ui.team.includes(x.id) ? 'on' : ''} ${Game.canAct(x, Game.COST.mission) ? '' : 'off'}`)).join('') || '<p class="empty">Sem heróis. Recrute em Explorar.</p>'}</div>
         <button class="btn primary" data-action="dispatch" ${team.length ? '' : 'disabled'}>Despachar</button>`);
     }
     return '';
@@ -175,7 +175,7 @@
       const m = state.missions.find((x) => x.id === ui.missionId);
       const h = state.heroes.find((x) => x.id === id);
       if (ui.team.includes(id)) ui.team = ui.team.filter((x) => x !== id);
-      else if (!Game.canAct(h)) toast(`${h.name}: ${status(h).toLowerCase()}.`);
+      else if (!Game.canAct(h, Game.COST.mission)) toast(`${h.name}: ${Game.canAct(h) ? 'sem energia para uma missão' : status(h).toLowerCase()}.`);
       else if (ui.team.length >= m.slots) toast(`Essa missão leva no máximo ${m.slots}.`);
       else ui.team.push(id);
       render();

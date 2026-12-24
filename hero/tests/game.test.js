@@ -186,3 +186,14 @@ test('negligência corrói a lealdade, a nave custa manutenção e missões só 
   Game.endDay(s);
   assert.ok(s.missions.some((m) => m.easy));
 });
+
+test('missão exige a energia que ela gasta', () => {
+  const s = fresh();
+  const h = s.heroes[0];
+  const m = s.missions.find((x) => x.easy);
+  h.energy = Game.COST.mission - 1;
+  assert.equal(Game.runMission(s, m.id, [h.id]).ok, false);
+  h.energy = Game.COST.mission;
+  assert.equal(Game.runMission(s, m.id, [h.id]).ok, true);
+  assert.equal(h.energy, 0);
+});
