@@ -1,0 +1,136 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const Game = require('../src/game.js');
+
+const fresh = (seed = 7) => Game.newGame({ name: 'Vael', loss: 'familia', style: 'acolhedor', look: {} }, seed);
+
+test('começa com um herói, uma missão fácil e créditos', () => {
+  const s = fresh();
+  assert.equal(s.heroes.length, 1);
+  assert.ok(s.missions.some((m) => m.easy));
+  assert.ok(s.credits > 0);
+  assert.equal(s.heroes[0].stats.length, 5);
+});
+
+test('mesma semente gera o mesmo jogo; sementes diferentes, heróis diferentes', () => {
+  assert.deepEqual(fresh(3), fresh(3));
+  const names = new Set([1, 2, 3, 4, 5, 6].map((n) => fresh(n).heroes[0].name));
+  assert.ok(names.size > 3);
+});
+
+test('chance de sucesso fica entre 5% e 97% e sobe com sinergia', () => {
+  const weak = { id: 'a', stats: [1, 1, 1, 1, 1], bonds: {} };
+  const strong = { id: 'b', stats: [10, 10, 10, 10, 10], bonds: {} };
+  assert.equal(Game.successChance([10, 10, 10, 10, 10], [weak]), 0.05);
+  assert.equal(Game.successChance([3, 3, 3, 3, 3], [strong]), 0.97);
+  const req = [8, 8, 8, 8, 8];
+  const a = { id: 'a', stats: [3, 3, 3, 3, 3], bonds: {} };
+  const b = { id: 'b', stats: [3, 3, 3, 3, 3], bonds: {} };
+  const before = Game.successChance(req, [a, b]);
+  a.bonds.b = 10;
+  assert.ok(Math.abs(Game.successChance(req, [a, b]) - before - 0.12) < 1e-9);
+});
+
+test('rótulos de alinhamento', () => {
+  assert.equal(Game.alignLabel(31), 'Herói');
+  assert.equal(Game.alignLabel(30), 'Anti-herói');
+  assert.equal(Game.alignLabel(-30), 'Anti-herói');
+  assert.equal(Game.alignLabel(-31), 'Vilão');
+});
+
+test('missão: gasta energia, recusa repetido, cansado, ferido e ocupado', () => {
+  const s = fresh();
+  const h = s.heroes[0];
+  const m = s.missions.find((x) => x.easy);
+  assert.equal(Game.runMission(s, m.id, [h.id, h.id]).ok, false);
+  assert.equal(Game.runMission(s, m.id, []).ok, false);
+  h.energy = 10;
+  assert.equal(Game.runMission(s, m.id, [h.id]).ok, false);
+  h.energy = 100;
+  h.injured = 2;
+  assert.equal(Game.runMission(s, m.id, [h.id]).ok, false);
+  h.injured = 0;
+  assert.equal(Game.runMission(s, m.id, [h.id]).ok, true);
+  assert.ok(h.energy < 100);
+  assert.equal(Game.train(s, h.id).ok, false);
+});
+
+test('sem créditos o dia passa, a lealdade cai e a missão fácil continua', () => {
+  const s = fresh();
+  s.credits = 0;
+  const before = s.heroes[0].loyalty;
+  Game.endDay(s);
+  assert.equal(s.credits, 0);
+  assert.equal(s.day, 2);
+  assert.ok(s.heroes[0].loyalty < before);
+  assert.ok(s.missions.some((m) => m.easy));
+});
+
+test('deserção vira inimigo se alinhamento negativo, e o esquadrão vazio ganha recruta grátis', () => {
+  const s = fresh();
+  s.heroes[0].loyalty = 1;
+  s.heroes[0].align = -50;
+  Game.endDay(s);
+  assert.equal(s.heroes.length, 0);
+  assert.equal(s.enemies.length, 1);
+  const lead = s.leads.find((l) => l.cost === 0);
+  assert.ok(lead);
+  assert.ok(s.missions.some((m) => m.enemyId === s.enemies[0].id));
+  assert.equal(Game.recruit(s, lead.id).ok, true);
+  assert.equal(s.heroes.length, 1);
+});
+
+test('dormitório limita o recrutamento e a melhoria amplia', () => {
+  const s = fresh();
+  s.credits = 1000;
+  const lead = (id) => ({ id, cost: 0, days: 3, hero: { ...s.heroes[0], id: 'h-' + id, bonds: {} } });
+  s.leads = [lead('a'), lead('b')];
+  assert.equal(Game.recruit(s, 'a').ok, true);
+  assert.equal(Game.recruit(s, 'b').ok, false);
+  assert.equal(Game.upgrade(s, 'dorm').ok, true);
+  assert.equal(Game.recruit(s, 'b').ok, true);
+});
+
+test('mentoria: resposta ao dilema move alinhamento e só vale uma vez', () => {
+  const s = fresh();
+  const h = s.heroes[0];
+  h.dilemma = 0;
+  const before = h.align;
+  assert.equal(Game.answer(s, h.id, 0).ok, true);
+  assert.notEqual(h.align, before);
+  assert.equal(h.dilemma, null);
+  assert.equal(Game.answer(s, h.id, 0).ok, false);
+  assert.equal(Game.act(s, h.id, 'elogiar').ok, true);
+  assert.equal(Game.act(s, h.id, 'elogiar').ok, false);
+});
+
+test('load recusa save inválido', () => {
+  assert.equal(Game.load('lixo'), null);
+  assert.equal(Game.load('{"v":99}'), null);
+  assert.equal(Game.load('{"v":1}'), null);
+  assert.equal(Game.load(null), null);
+  assert.equal(Game.load(JSON.stringify(fresh())).day, 1);
+});
+
+test('muitos dias seguidos não quebram o jogo', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const s = fresh(seed);
+    for (let d = 0; d < 80; d++) {
+      for (const l of [...s.leads]) Game.recruit(s, l.id);
+      for (const h of [...s.heroes]) {
+        if (h.dilemma !== null) Game.answer(s, h.id, d % 3);
+        const m = s.missions[d % s.missions.length];
+        if (d % 4 === 0) Game.explore(s, 'nyx', h.id);
+        else Game.runMission(s, m.id, [h.id]);
+      }
+      Game.upgrade(s, 'dorm');
+      Game.endDay(s);
+      assert.ok(s.credits >= 0);
+      assert.ok(s.heroes.length || s.leads.some((l) => l.cost === 0));
+      for (const h of s.heroes) {
+        assert.ok(h.align >= -100 && h.align <= 100);
+        assert.ok(h.stats.every((v) => v >= 1 && v <= 10));
+      }
+    }
+  }
+});

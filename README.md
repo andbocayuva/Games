@@ -1,3 +1,8 @@
+# Games
+
+- [Hero?!](hero/README.md): gerenciamento de uma escola de heróis numa nave-base.
+- Caos: protótipo abaixo, na raiz do repositório.
+
 # Caos — Protótipo da Fase Inicial (2.5D Rogue Like)
 
 Protótipo jogável em HTML5 Canvas da fase 1 do jogo **Caos**, inspirado em Absolum + Replaced.
