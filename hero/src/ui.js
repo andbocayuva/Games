@@ -99,7 +99,7 @@
     esquadrao: () => `${state.heroes.length ? `<div class="cards">${state.heroes.map((h) => card(h)).join('')}</div>` : '<p class="empty">A nave está vazia. Há alguém esperando em Explorar.</p>'}
       ${state.enemies.length ? `<h3>Inimigos que você criou</h3><div class="cards">${state.enemies.map((e) => `<div class="card enemy">${Art.portrait(e.hero.look, e.hero.name)}<strong>${esc(e.hero.name)}</strong><em>"${esc(e.hero.alias)}"</em><small>Visto perto de ${D.PLANETS[e.planet].name}</small></div>`).join('')}</div>` : ''}`,
 
-    missoes: () => `<div class="missions">${state.missions.map((m) => `<article class="mission panel ${m.enemyId ? 'hunt' : ''}">
+    missoes: () => !state.missions.length ? '<p class="empty">Nenhum chamado por hoje. Encerre o dia para receber novos.</p>' : `<div class="missions">${state.missions.map((m) => `<article class="mission panel ${m.enemyId ? 'hunt' : ''}">
         ${Art.planet(m.planet)}
         <div><h3>${esc(m.title)}</h3><p>${D.PLANETS[m.planet].name} · ${m.enemyId ? 'caçada' : m.kind === 'altruista' ? 'altruísta' : 'mercenária'}</p>
         <p><b>${m.reward} ₵</b> · ★ ${m.rep} · ${m.easy || m.enemyId ? 'sem prazo' : `expira em ${m.days}d`}</p>
@@ -138,8 +138,8 @@
     const m = state.missions.find((x) => x.id === ui.missionId);
     if (m) {
       const team = ui.team.map((id) => state.heroes.find((x) => x.id === id)).filter(Boolean);
-      const chance = team.length ? Math.round(Game.successChance(m.req, team) * 100) : 0;
-      return wrap(`<h2>${esc(m.title)}</h2><p>Até ${m.slots} heróis. Vermelho é o que a missão pede; azul é a sua equipe.</p>
+      const chance = team.length ? Math.round(Game.successChance(m.req, team, m.kind) * 100) : 0;
+      return wrap(`<h2>${esc(m.title)}</h2><p>${m.kind === 'altruista' ? 'Um Herói na equipe dá +10%.' : 'Um Vilão na equipe dá +10%, mas pode embolsar parte do pagamento.'}${m.dirty ? ' <b>Heróis se recusam a ir.</b>' : ''}</p><p>Até ${m.slots} heróis. Vermelho é o que a missão pede; azul é a sua equipe.</p>
         <div class="brief">${Art.radar(m.req, team.length ? Game.teamStats(team) : null)}<div class="chance"><b>${chance}%</b><span>chance de sucesso</span></div></div>
         <div class="cards small">${state.heroes.map((x) => card(x, 'toggle', `${ui.team.includes(x.id) ? 'on' : ''} ${Game.canAct(x) ? '' : 'off'}`)).join('') || '<p class="empty">Sem heróis. Recrute em Explorar.</p>'}</div>
         <button class="btn primary" data-action="dispatch" ${team.length ? '' : 'disabled'}>Despachar</button>`);

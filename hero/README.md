@@ -16,6 +16,8 @@ python3 -m http.server 8000 -d hero
 - Cada herói faz uma ação por dia: missão, exploração ou treino.
 - A área azul (equipe) precisa cobrir a vermelha (missão). Quem trabalha junto ganha sinergia.
 - Missões altruístas puxam para herói e pagam pouco; mercenárias puxam para vilão e pagam muito.
+- Quem vira Herói rende mais em missões altruístas e recusa serviço sujo; Vilão rende mais nas mercenárias, mas rouba e pode trair.
+- A nave cobra manutenção todo dia, e missões novas só chegam no dia seguinte.
 - Responda aos dilemas: cada personalidade reage de um jeito.
 - Lealdade baixa demais faz o herói desertar. Se estiver no lado sombrio, volta como inimigo.
 

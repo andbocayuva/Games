@@ -50,3 +50,9 @@ O autor escolheu o navegador; a arte por código é decisão do construtor.
 
 ## Decisões do construtor
 Nomes de planetas, raças, poderes, números de balanceamento, layout das telas.
+
+## Mudanças depois da aprovação
+- Arte: o autor pediu arte pintada no lugar do SVG, a partir de modelos que ele já tem (a enviar)
+  e de geração por API (Gemini). O SVG atual é provisório.
+- Balanceamento: alinhamento muda chance de sucesso, recusas, roubo e traição; lealdade decai;
+  nave cobra manutenção; missões repõem só na virada do dia.

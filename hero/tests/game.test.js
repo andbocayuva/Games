@@ -121,7 +121,7 @@ test('muitos dias seguidos não quebram o jogo', () => {
         if (h.dilemma !== null) Game.answer(s, h.id, d % 3);
         const m = s.missions[d % s.missions.length];
         if (d % 4 === 0) Game.explore(s, 'nyx', h.id);
-        else Game.runMission(s, m.id, [h.id]);
+        else if (m) Game.runMission(s, m.id, [h.id]);
       }
       Game.upgrade(s, 'dorm');
       Game.endDay(s);
@@ -133,4 +133,56 @@ test('muitos dias seguidos não quebram o jogo', () => {
       }
     }
   }
+});
+
+test('alinhamento pesa: bônus no tipo de missão certo e herói recusa serviço sujo', () => {
+  const h = { id: 'a', stats: [4, 4, 4, 4, 4], bonds: {}, align: 50 };
+  const req = [6, 6, 6, 6, 6];
+  const base = Game.successChance(req, [h]);
+  assert.ok(Math.abs(Game.successChance(req, [h], 'altruista') - base - 0.1) < 1e-9);
+  assert.equal(Game.successChance(req, [h], 'mercenaria'), base);
+  h.align = -50;
+  assert.ok(Game.successChance(req, [h], 'mercenaria') > base);
+
+  const s = fresh();
+  s.heroes[0].align = 60;
+  s.missions.push({ id: 'x', planet: 'aurelia', title: 'Silenciar uma testemunha', kind: 'mercenaria', req, slots: 3, reward: 100, rep: 2, days: 2, dirty: true });
+  assert.equal(Game.runMission(s, 'x', [s.heroes[0].id]).ok, false);
+});
+
+test('missão que contraria a personalidade custa lealdade', () => {
+  const run = (trait) => {
+    const s = fresh(11);
+    Object.assign(s.heroes[0], { trait, align: 0, loyalty: 60, stats: [10, 10, 10, 10, 10] });
+    s.missions.push({ id: 'x', planet: 'hell', title: 't', kind: 'mercenaria', req: [1, 1, 1, 1, 1], slots: 3, reward: 10, rep: 1, days: 2 });
+    Game.runMission(s, 'x', [s.heroes[0].id]);
+    return s.heroes[0].loyalty;
+  };
+  assert.equal(run('leal') - run('idealista'), 4);
+});
+
+test('elogio repetido rende metade', () => {
+  const s = fresh();
+  const h = s.heroes[0];
+  Object.assign(h, { trait: 'leal', loyalty: 50, dilemma: null });
+  Game.act(s, h.id, 'elogiar');
+  assert.equal(h.loyalty, 56);
+  Game.endDay(s);
+  h.loyalty = 50;
+  h.dilemma = null;
+  Game.act(s, h.id, 'elogiar');
+  assert.equal(h.loyalty, 53);
+});
+
+test('negligência corrói a lealdade, a nave custa manutenção e missões só voltam no dia seguinte', () => {
+  const s = fresh();
+  Object.assign(s.heroes[0], { loyalty: 60, dilemma: null });
+  Game.endDay(s);
+  assert.equal(s.heroes[0].loyalty, 59);
+  assert.equal(s.credits, 120 - 12 - 15);
+  const before = s.missions.length;
+  Game.runMission(s, s.missions.find((m) => m.easy).id, [s.heroes[0].id]);
+  assert.equal(s.missions.length, before - 1);
+  Game.endDay(s);
+  assert.ok(s.missions.some((m) => m.easy));
 });

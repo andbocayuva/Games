@@ -79,6 +79,7 @@
       reward: Math.round(pay),
       rep: kind === 'altruista' ? 6 + tier * 2 : 2,
       days: int(s, 2, 4),
+      dirty: title === 'Silenciar uma testemunha',
     };
   }
 
@@ -127,11 +128,16 @@
     return Math.min(0.12, best * 0.03);
   }
 
-  function successChance(req, heroes) {
+  // quem já escolheu um lado rende mais no serviço que combina com ele
+  const motivated = (kind, heroes) =>
+    (kind === 'altruista' && heroes.some((h) => h.align > 30)) ||
+    (kind === 'mercenaria' && heroes.some((h) => h.align < -30));
+
+  function successChance(req, heroes, kind) {
     const team = teamStats(heroes);
     const covered = req.reduce((sum, v, i) => sum + Math.min(v, team[i]), 0);
     const total = req.reduce((a, b) => a + b, 0);
-    return clamp(Math.pow(covered / total, 2.5) + synergy(heroes), 0.05, 0.97);
+    return clamp(Math.pow(covered / total, 2.5) + synergy(heroes) + (motivated(kind, heroes) ? 0.1 : 0), 0.05, 0.97);
   }
 
   function gainXp(h, amount) {
@@ -156,13 +162,17 @@
     if (team.length > m.slots) return no(`Essa missão leva no máximo ${m.slots}.`);
     if (!team.every(canAct)) return no('Há herói cansado, ferido ou ocupado na equipe.');
 
-    const success = rand(s) < successChance(m.req, team);
+    const refuses = m.dirty && team.find((h) => h.align > 30);
+    if (refuses) return no(`${refuses.name} se recusa a fazer esse serviço.`);
+
+    const success = rand(s) < successChance(m.req, team, m.kind);
     const lean = m.kind === 'altruista' ? 7 : -8;
     for (const h of team) {
       h.busy = true;
       h.energy -= COST.mission;
       h.missions++;
-      shift(h, lean, success ? 2 : -5);
+      const clash = (h.trait === 'idealista' && m.kind === 'mercenaria') || (h.trait === 'ambicioso' && m.kind === 'altruista');
+      shift(h, lean, (success ? 2 : -5) - (clash ? 4 : 0));
       gainXp(h, success ? 18 : 8);
       for (const o of team) if (o !== h) h.bonds[o.id] = (h.bonds[o.id] || 0) + 1;
     }
@@ -171,9 +181,12 @@
     let text;
     if (success) {
       const pay = Math.round(m.reward * (s.mentor.style === 'pragmatico' ? 1.15 : 1));
-      s.credits += pay;
+      const thief = m.kind === 'mercenaria' && team.find((h) => h.align < -30);
+      const stolen = thief && rand(s) < 0.15 ? Math.round(pay / 2) : 0;
+      s.credits += pay - stolen;
       s.rep += m.rep;
-      text = `Sucesso em "${m.title}": +${pay} ₵, +${m.rep} de reputação.`;
+      text = `Sucesso em "${m.title}": +${pay - stolen} ₵, +${m.rep} de reputação.`;
+      if (stolen) text += ` ${thief.name} embolsou ${stolen} ₵ do pagamento.`;
       const i = s.enemies.findIndex((e) => e.id === m.enemyId);
       if (i >= 0) {
         const [enemy] = s.enemies.splice(i, 1);
@@ -191,7 +204,6 @@
     }
     s.log.unshift(`Dia ${s.day}: ${text}`);
     s.log.length = Math.min(s.log.length, 30);
-    refill(s);
     return yes(text, { success });
   }
 
@@ -243,7 +255,11 @@
     if (!h) return no('Herói não encontrado.');
     if (h.talked) return no('Vocês já conversaram hoje.');
     const likes = D.TRAITS[h.trait].likes;
-    if (kind === 'elogiar') shift(h, 2, h.trait === 'frio' ? 2 : 6);
+    if (kind === 'elogiar') {
+      const full = h.trait === 'frio' ? 2 : 6;
+      shift(h, 2, h.praised === s.day - 1 ? full / 2 : full);
+      h.praised = s.day;
+    }
     else if (kind === 'repreender') shift(h, likes.disciplina > 0 ? 6 : -6, likes.disciplina - 3);
     else return no('Ação desconhecida.');
     h.talked = true;
@@ -287,7 +303,7 @@
     for (const h of s.heroes) {
       if (s.credits >= meal.cost) {
         s.credits -= meal.cost;
-        shift(h, 0, meal.loyalty + s.rooms.mess - 1);
+        shift(h, 0, meal.loyalty + s.rooms.mess - 1 - 2);
       } else {
         shift(h, 0, -10);
         report.push(`${h.name} ficou sem comer.`);
@@ -304,8 +320,15 @@
       h.talked = false;
     }
 
+    const upkeep = 5 * Object.values(s.rooms).reduce((a, b) => a + b, 0);
+    if (s.credits < upkeep) report.push('A nave ficou sem manutenção. O clima a bordo piorou.');
+    if (s.credits < upkeep) s.heroes.forEach((h) => shift(h, 0, -3));
+    s.credits = Math.max(0, s.credits - upkeep);
+
     for (const h of [...s.heroes]) {
-      if (h.loyalty >= 15) continue;
+      // um vilão convicto pode trair mesmo sendo bem tratado
+      const betrays = h.align < -60 && rand(s) < 0.05;
+      if (h.loyalty >= 15 && !betrays) continue;
       s.heroes.splice(s.heroes.indexOf(h), 1);
       if (h.align < 0) {
         s.enemies.push({ id: uid(s, 'e'), hero: h, planet: pick(s, Object.keys(D.PLANETS)) });
