@@ -11,10 +11,11 @@ Abra `hero/index.html` no navegador, ou sirva a pasta:
 python3 -m http.server 8000 -d hero
 ```
 
-## Elenco próprio (opcional)
+## Elenco
 
-`assets/elenco.js` pode registrar personagens fixos, com poderes e arte em `assets/personagens/`.
-Sem essa pasta, todos os heróis são gerados aleatoriamente.
+Calisto, Brian Starz, Bat e P1 a P5, do projeto InSpace, cada um com um poder que muda as regras.
+Depois deles aparecem heróis aleatórios. O elenco fica em `assets/elenco.js` e a arte em
+`assets/personagens/`; sem essa pasta o jogo usa só heróis gerados.
 
 ## Como funciona
 

@@ -52,6 +52,6 @@ O autor escolheu o navegador; a arte por código é decisão do construtor.
 Nomes de planetas, raças, poderes, números de balanceamento, layout das telas.
 
 ## Mudanças depois da aprovação
-- Arte: elenco fixo opcional com arte própria em `hero/assets/`, fora do repositório.
+- Arte: elenco fixo de 8 personagens do InSpace com arte própria em `hero/assets/`, publicado com autorização do autor.
 - Balanceamento: alinhamento muda chance de sucesso, recusas, roubo e traição; lealdade decai;
   nave cobra manutenção; missões repõem só na virada do dia.
