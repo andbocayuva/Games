@@ -11,6 +11,11 @@ Abra `hero/index.html` no navegador, ou sirva a pasta:
 python3 -m http.server 8000 -d hero
 ```
 
+## Elenco próprio (opcional)
+
+`assets/elenco.js` pode registrar personagens fixos, com poderes e arte em `assets/personagens/`.
+Sem essa pasta, todos os heróis são gerados aleatoriamente.
+
 ## Como funciona
 
 - Cada herói faz uma ação por dia: missão, exploração ou treino.

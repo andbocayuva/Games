@@ -75,7 +75,11 @@
       ['Vá. É para isso que existimos.', 'compaixao', 14], ['De graça, não.', 'lucro', -12], ['Só na sua folga.', 'liberdade', 4]] },
   ];
 
-  const data = { STATS, RACES, POWERS, TRAITS, NAMES, EPITHETS, PASTS, PLANETS, MISSIONS, DILEMMAS };
+  // Elenco fixo opcional, preenchido por assets/elenco.js. Sem ele, todos os heróis são aleatórios.
+  const CHARACTERS = {};
+  const KEYART = [];
+
+  const data = { CHARACTERS, KEYART, STATS, RACES, POWERS, TRAITS, NAMES, EPITHETS, PASTS, PLANETS, MISSIONS, DILEMMAS };
   if (typeof module !== 'undefined') module.exports = data;
   else root.DATA = data;
 })(this);

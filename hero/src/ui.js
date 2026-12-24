@@ -39,15 +39,20 @@
   const status = (h) => h.injured ? `Ferido (${h.injured}d)` : h.busy ? 'Já agiu hoje' : h.energy < 25 ? 'Exausto' : 'Disponível';
   const statList = (h) => D.STATS.map((s, i) => `<li><span>${s}</span><i style="--v:${h.stats[i] * 10}%"></i><b>${h.stats[i]}</b></li>`).join('');
 
+  // personagens do elenco usam a arte pintada; sem o arquivo, cai no retrato desenhado
+  const face = (h) => h.char ? `<img class="art" src="assets/personagens/${h.char}-rosto.webp" alt="${esc(h.name)}" data-look='${JSON.stringify(h.look)}'>` : Art.portrait(h.look, h.name);
+  const race = (h) => h.char ? h.race : D.RACES[h.race].name;
+  const power = (h) => h.char ? h.power : D.POWERS[h.power].name;
+
   const card = (h, action = 'open-hero', extra = '') => `<button class="card ${extra}" data-action="${action}" data-id="${h.id}">
-    ${Art.portrait(h.look, h.name)}
+    ${face(h)}
     <strong>${esc(h.name)}</strong><em>"${esc(h.alias)}"</em>
-    <small>${D.RACES[h.race].name}<br>${D.POWERS[h.power].name}</small>
+    <small>${race(h)}<br>${power(h)}</small>
     ${tag(h)}<small class="status">${status(h)}${h.dilemma !== null ? ' · <b>quer falar</b>' : ''}</small></button>`;
 
   // ---------- telas ----------
   const screens = {
-    title: () => `<section class="title">
+    title: () => `<div class="keyart" aria-hidden="true">${D.KEYART.map((k) => `<img src="assets/personagens/${k}-acao.webp" alt="">`).join('')}</div><section class="title">
       <p class="kicker">Depois do fim da Terra, ninguém mais salva ninguém</p>
       <h1>Hero<span>?!</span></h1>
       <p>Forme o seu esquadrão. Alimente, treine, oriente. E torça para não criar monstros.</p>
@@ -97,7 +102,7 @@
     },
 
     esquadrao: () => `${state.heroes.length ? `<div class="cards">${state.heroes.map((h) => card(h)).join('')}</div>` : '<p class="empty">A nave está vazia. Há alguém esperando em Explorar.</p>'}
-      ${state.enemies.length ? `<h3>Inimigos que você criou</h3><div class="cards">${state.enemies.map((e) => `<div class="card enemy">${Art.portrait(e.hero.look, e.hero.name)}<strong>${esc(e.hero.name)}</strong><em>"${esc(e.hero.alias)}"</em><small>Visto perto de ${D.PLANETS[e.planet].name}</small></div>`).join('')}</div>` : ''}`,
+      ${state.enemies.length ? `<h3>Inimigos que você criou</h3><div class="cards">${state.enemies.map((e) => `<div class="card enemy">${face(e.hero)}<strong>${esc(e.hero.name)}</strong><em>"${esc(e.hero.alias)}"</em><small>Visto perto de ${D.PLANETS[e.planet].name}</small></div>`).join('')}</div>` : ''}`,
 
     missoes: () => !state.missions.length ? '<p class="empty">Nenhum chamado por hoje. Encerre o dia para receber novos.</p>' : `<div class="missions">${state.missions.map((m) => `<article class="mission panel ${m.enemyId ? 'hunt' : ''}">
         ${Art.planet(m.planet)}
@@ -108,7 +113,7 @@
 
     explorar: () => `<div class="grid3">${Object.entries(D.PLANETS).map(([id, p]) => `<button class="panel world-card ${ui.planet === id ? 'on' : ''}" data-action="planet" data-id="${id}">${Art.planet(id)}<h3>${p.name}</h3><p>${p.desc}</p></button>`).join('')}</div>
       ${ui.planet ? `<h3>Quem vai para ${D.PLANETS[ui.planet].name}?</h3><div class="cards">${state.heroes.map((h) => card(h, 'explore', Game.canAct(h) ? '' : 'off')).join('') || '<p class="empty">Recrute alguém primeiro.</p>'}</div>` : '<p class="empty">Escolha um planeta para procurar novos recrutas.</p>'}
-      ${state.leads.length ? `<h3>Esperando uma resposta sua</h3><div class="cards">${state.leads.map((l) => `<div class="card">${Art.portrait(l.hero.look, l.hero.name)}<strong>${esc(l.hero.name)}</strong><em>"${esc(l.hero.alias)}"</em><small>${D.RACES[l.hero.race].name}<br>${D.POWERS[l.hero.power].name}<br>${D.TRAITS[l.hero.trait].name} · ${esc(l.hero.past)}</small><ul class="stats">${statList(l.hero)}</ul><button class="btn primary" data-action="recruit" data-id="${l.id}">Recrutar · ${l.cost ? l.cost + ' ₵' : 'grátis'}</button><small>parte em ${l.days}d</small></div>`).join('')}</div>` : ''}`,
+      ${state.leads.length ? `<h3>Esperando uma resposta sua</h3><div class="cards">${state.leads.map((l) => `<div class="card">${face(l.hero)}<strong>${esc(l.hero.name)}</strong><em>"${esc(l.hero.alias)}"</em><small>${race(l.hero)}<br><b>${power(l.hero)}</b>${l.hero.effect ? ': ' + l.hero.effect : ''}<br>${D.TRAITS[l.hero.trait].name} · ${esc(l.hero.past)}</small><ul class="stats">${statList(l.hero)}</ul><button class="btn primary" data-action="recruit" data-id="${l.id}">Recrutar · ${l.cost ? l.cost + ' ₵' : 'grátis'}</button><small>parte em ${l.days}d</small></div>`).join('')}</div>` : ''}`,
   };
 
   const wrap = (inner) => `<div class="overlay" data-action="close"><div class="modal panel" role="dialog" aria-modal="true"><button class="x" data-action="close" aria-label="Fechar">✕</button>${inner}</div></div>`;
@@ -120,10 +125,11 @@
     const h = state.heroes.find((x) => x.id === ui.heroId);
     if (h) {
       const dilemma = h.dilemma === null ? '' : `<div class="dilemma"><p>"${D.DILEMMAS[h.dilemma].text}"</p>${D.DILEMMAS[h.dilemma].choices.map(([t], i) => `<button class="choice" data-action="answer" data-id="${h.id}" data-n="${i}">${t}</button>`).join('')}</div>`;
-      return wrap(`<div class="sheet">
-        <div class="face">${Art.portrait(h.look, h.name)}</div>
+      const splash = h.char ? `<img class="splash" src="assets/personagens/${h.char}-acao.webp" alt="">` : '';
+      return wrap(`${splash}<div class="sheet">
+        <div class="face">${face(h)}</div>
         <div><h2>${esc(h.name)} <em>"${esc(h.alias)}"</em></h2>
-          <p>${D.RACES[h.race].name} · ${D.POWERS[h.power].name} · ${D.TRAITS[h.trait].name}<br><small>Antes da nave, ${esc(h.past)}.</small></p>
+          <p>${race(h)} · ${D.TRAITS[h.trait].name}<br><b>${power(h)}</b>${h.effect ? `: ${h.effect}.<br><small>Fraqueza: ${h.weakness}</small>` : ''}<br><small>Antes da nave, ${esc(h.past)}.</small></p>
           ${tag(h)} <small>nível ${h.level} · ${h.xp}/30 XP · ${status(h)}</small>
           <div class="align"><span>Vilão</span><i style="--v:${(h.align + 100) / 2}%"></i><span>Herói</span></div>
           ${bar('Lealdade', h.loyalty, h.loyalty < 30 ? 'low' : '')}${bar('Energia', h.energy, '')}
@@ -141,7 +147,7 @@
       const chance = team.length ? Math.round(Game.successChance(m.req, team, m.kind) * 100) : 0;
       return wrap(`<h2>${esc(m.title)}</h2><p>${m.kind === 'altruista' ? 'Um Herói na equipe dá +10%.' : 'Um Vilão na equipe dá +10%, mas pode embolsar parte do pagamento.'}${m.dirty ? ' <b>Heróis se recusam a ir.</b>' : ''}</p><p>Até ${m.slots} heróis. Vermelho é o que a missão pede; azul é a sua equipe.</p>
         <div class="brief">${Art.radar(m.req, team.length ? Game.teamStats(team) : null)}<div class="chance"><b>${chance}%</b><span>chance de sucesso</span></div></div>
-        <div class="cards small">${state.heroes.map((x) => card(x, 'toggle', `${ui.team.includes(x.id) ? 'on' : ''} ${Game.canAct(x, Game.COST.mission) ? '' : 'off'}`)).join('') || '<p class="empty">Sem heróis. Recrute em Explorar.</p>'}</div>
+        <div class="cards small">${state.heroes.map((x) => card(x, 'toggle', `${ui.team.includes(x.id) ? 'on' : ''} ${Game.canAct(x, Game.missionCost(x)) ? '' : 'off'}`)).join('') || '<p class="empty">Sem heróis. Recrute em Explorar.</p>'}</div>
         <button class="btn primary" data-action="dispatch" ${team.length ? '' : 'disabled'}>Despachar</button>`);
     }
     return '';
@@ -175,7 +181,7 @@
       const m = state.missions.find((x) => x.id === ui.missionId);
       const h = state.heroes.find((x) => x.id === id);
       if (ui.team.includes(id)) ui.team = ui.team.filter((x) => x !== id);
-      else if (!Game.canAct(h, Game.COST.mission)) toast(`${h.name}: ${Game.canAct(h) ? 'sem energia para uma missão' : status(h).toLowerCase()}.`);
+      else if (!Game.canAct(h, Game.missionCost(h))) toast(`${h.name}: ${Game.canAct(h) ? 'sem energia para uma missão' : status(h).toLowerCase()}.`);
       else if (ui.team.length >= m.slots) toast(`Essa missão leva no máximo ${m.slots}.`);
       else ui.team.push(id);
       render();
@@ -215,6 +221,13 @@
     lastView = view;
   }
 
+  // o evento de erro de imagem não borbulha, então é capturado
+  app.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img.tagName !== 'IMG') return;
+    if (img.dataset.look) img.outerHTML = Art.portrait(JSON.parse(img.dataset.look), img.alt);
+    else img.remove();
+  }, true);
   app.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;

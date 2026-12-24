@@ -165,7 +165,7 @@ ${inner}<text x="${x + 14}" y="108" class="room-name">${name} · NV ${level}</te
       const r = h.injured || h.energy < 40 ? 0 : h.busy ? 2 : i % 3;
       const x = 100 + r * 290 + ((i * 67) % 210);
       return `<g class="crew" data-action="open-hero" data-id="${h.id}" transform="translate(${x} 296) scale(1.25)"><title>${esc(h.name)}</title>
-${figure(h.look)}${h.dilemma !== null ? '<g class="alert"><circle cy="-112" r="9" fill="#ff2e3e"/><text y="-108" text-anchor="middle">!</text></g>' : ''}</g>`;
+${figure(h.look)}${h.char ? `<clipPath id="c-${h.id}"><circle cy="-86" r="17"/></clipPath><image href="assets/personagens/${h.char}-rosto.webp" x="-18" y="-105" width="36" height="45" clip-path="url(#c-${h.id})"/><circle cy="-86" r="17" fill="none" stroke="#ff2e3e" stroke-width="1.5"/>` : ''}${h.dilemma !== null ? '<g class="alert"><circle cy="-112" r="9" fill="#ff2e3e"/><text y="-108" text-anchor="middle">!</text></g>' : ''}</g>`;
     }).join('');
     const glow = (k, c) => `<radialGradient id="glow-${k}" cx=".5" cy="0" r="1"><stop offset="0" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
     return `<svg viewBox="0 0 960 380" class="ship"><defs>${glow('r', '#ff2e3e')}${glow('a', '#ffb52e')}${glow('c', '#35d8ff')}

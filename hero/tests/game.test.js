@@ -14,7 +14,7 @@ test('começa com um herói, uma missão fácil e créditos', () => {
 
 test('mesma semente gera o mesmo jogo; sementes diferentes, heróis diferentes', () => {
   assert.deepEqual(fresh(3), fresh(3));
-  const names = new Set([1, 2, 3, 4, 5, 6].map((n) => fresh(n).heroes[0].name));
+  const names = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => fresh(n).heroes[0].name));
   assert.ok(names.size > 3);
 });
 
@@ -190,10 +190,75 @@ test('negligência corrói a lealdade, a nave custa manutenção e missões só 
 test('missão exige a energia que ela gasta', () => {
   const s = fresh();
   const h = s.heroes[0];
+  delete h.perk;
   const m = s.missions.find((x) => x.easy);
   h.energy = Game.COST.mission - 1;
   assert.equal(Game.runMission(s, m.id, [h.id]).ok, false);
   h.energy = Game.COST.mission;
   assert.equal(Game.runMission(s, m.id, [h.id]).ok, true);
   assert.equal(h.energy, 0);
+});
+
+const DATA = require('../src/data.js');
+// elenco fictício: o real é particular e não vai para o repositório
+const PERKS = ['comando', 'fuga', 'nano', 'veloz', 'caca', 'solo', 'reconstruida', 'nuvem'];
+for (const perk of PERKS) {
+  DATA.CHARACTERS[perk] = { name: 'Teste ' + perk, alias: perk, race: 'r', trait: 'leal', align: 0, stats: [5, 5, 5, 5, 5], perk, power: perk, effect: 'e', weakness: 'w', past: 'p' };
+}
+
+test('o elenco fixo entra sem repetir ninguém e depois vêm heróis aleatórios', () => {
+  assert.equal(Object.keys(DATA.CHARACTERS).length, 8);
+  const s = fresh(5);
+  assert.ok(DATA.CHARACTERS[s.heroes[0].char]);
+  s.rooms.dorm = 50;
+  for (let d = 0; d < 200; d++) {
+    s.credits = 9999;
+    s.heroes.forEach((h) => Object.assign(h, { busy: false, energy: 100, loyalty: 90, align: 0 }));
+    Game.explore(s, 'nyx', s.heroes[0].id);
+    for (const l of [...s.leads]) Game.recruit(s, l.id);
+  }
+  const chars = s.heroes.map((h) => h.char).filter(Boolean);
+  assert.equal(chars.length, 8);
+  assert.equal(new Set(chars).size, 8);
+  assert.ok(s.heroes.length > 8);
+});
+
+test('sem elenco fixo o jogo começa com um herói aleatório', () => {
+  const cast = { ...DATA.CHARACTERS };
+  for (const k of Object.keys(cast)) delete DATA.CHARACTERS[k];
+  const s = fresh(9);
+  assert.equal(s.heroes.length, 1);
+  assert.equal(s.heroes[0].char, undefined);
+  Object.assign(DATA.CHARACTERS, cast);
+});
+
+test('poderes mudam as regras', () => {
+  const h = (perk) => ({ id: perk, perk, stats: [4, 4, 4, 4, 4], bonds: {}, align: 0 });
+  const req = [10, 10, 10, 10, 10];
+  const gain = (perk, team, kind) => Game.successChance(req, team, kind) - Game.successChance(req, team.map((x) => ({ ...x, perk: null })), kind);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  near(gain('comando', [h('comando')]), 0.05);
+  near(gain('nano', [h('nano')]), 0.1);
+  near(gain('solo', [h('solo')]), 0.15);
+  near(gain('solo', [h('solo'), h('x')]), 0);
+  near(gain('nuvem', [h('nuvem'), h('x')]), 0.1);
+  near(gain('caca', [h('caca')], 'mercenaria'), 0.1);
+  near(gain('caca', [h('caca')], 'altruista'), 0);
+  assert.equal(Game.missionCost(h('nano')), 45);
+  assert.equal(Game.missionCost(h('veloz')), 25);
+});
+
+test('corpo reconstruído nunca se fere e fugitivo não perde reputação', () => {
+  for (const perk of ['reconstruida', 'fuga']) {
+    for (let seed = 1; seed < 60; seed++) {
+      const s = fresh(seed);
+      s.rep = 10;
+      Object.assign(s.heroes[0], { perk, stats: [1, 1, 1, 1, 1], align: 0 });
+      s.missions.push({ id: 'x', planet: 'hell', title: 't', kind: 'altruista', req: [10, 10, 10, 10, 10], slots: 3, reward: 1, rep: 1, days: 2 });
+      const r = Game.runMission(s, 'x', [s.heroes[0].id]);
+      if (r.success) continue;
+      if (perk === 'reconstruida') assert.equal(s.heroes[0].injured, 0);
+      else assert.equal(s.rep, 10);
+    }
+  }
 });

@@ -62,8 +62,22 @@
     };
   }
 
+  function makeCharacter(s, key) {
+    const { stats, trait, align, ...c } = D.CHARACTERS[key];
+    return {
+      ...makeHero(s), ...c, char: key, trait, align,
+      stats: stats.map((v) => clamp(v + int(s, -1, 0), 1, 10)),
+    };
+  }
+
+  function freeCharacters(s) {
+    const used = [...s.heroes, ...s.leads.map((l) => l.hero), ...s.enemies.map((e) => e.hero)].map((h) => h.char);
+    return Object.keys(D.CHARACTERS).filter((k) => !used.includes(k));
+  }
+
   function makeLead(s, planet, cost) {
-    const hero = makeHero(s, planet);
+    const free = freeCharacters(s);
+    const hero = free.length ? makeCharacter(s, pick(s, free)) : makeHero(s, planet);
     return { id: uid(s, 'l'), hero, cost, days: 3, planet };
   }
 
@@ -106,7 +120,8 @@
       mentor, rooms: { dorm: 1, mess: 1, training: 1 },
       heroes: [], leads: [], missions: [], enemies: [], log: [],
     };
-    const first = makeHero(s, 'hell');
+    const cast = Object.keys(D.CHARACTERS);
+    const first = cast.length ? makeCharacter(s, pick(s, cast)) : makeHero(s, 'hell');
     first.dilemma = int(s, 0, D.DILEMMAS.length - 1);
     s.heroes.push(first);
     refill(s);
@@ -133,11 +148,19 @@
     (kind === 'altruista' && heroes.some((h) => h.align > 30)) ||
     (kind === 'mercenaria' && heroes.some((h) => h.align < -30));
 
+  const missionCost = (h) => (h.perk === 'nano' ? 45 : h.perk === 'veloz' ? 25 : COST.mission);
+
+  function powers(kind, heroes) {
+    const has = (perk) => heroes.some((h) => h.perk === perk);
+    return (has('comando') ? 0.05 : 0) + (has('nano') ? 0.1 : 0) + (has('solo') && heroes.length === 1 ? 0.15 : 0) +
+      (has('nuvem') && heroes.length > 1 ? 0.1 : 0) + (has('caca') && kind === 'mercenaria' ? 0.1 : 0);
+  }
+
   function successChance(req, heroes, kind) {
     const team = teamStats(heroes);
     const covered = req.reduce((sum, v, i) => sum + Math.min(v, team[i]), 0);
     const total = req.reduce((a, b) => a + b, 0);
-    return clamp(Math.pow(covered / total, 2.5) + synergy(heroes) + (motivated(kind, heroes) ? 0.1 : 0), 0.05, 0.97);
+    return clamp(Math.pow(covered / total, 2.5) + synergy(heroes) + (motivated(kind, heroes) ? 0.1 : 0) + powers(kind, heroes), 0.05, 0.97);
   }
 
   function gainXp(h, amount) {
@@ -160,7 +183,7 @@
     const team = [...new Set(heroIds)].map((id) => findHero(s, id));
     if (!team.length || team.length !== heroIds.length) return no('Escolha heróis diferentes para a equipe.');
     if (team.length > m.slots) return no(`Essa missão leva no máximo ${m.slots}.`);
-    if (!team.every((h) => canAct(h, COST.mission))) return no('Há herói cansado, ferido ou ocupado na equipe.');
+    if (!team.every((h) => canAct(h, missionCost(h)))) return no('Há herói cansado, ferido ou ocupado na equipe.');
 
     const refuses = m.dirty && team.find((h) => h.align > 30);
     if (refuses) return no(`${refuses.name} se recusa a fazer esse serviço.`);
@@ -169,7 +192,7 @@
     const lean = m.kind === 'altruista' ? 7 : -8;
     for (const h of team) {
       h.busy = true;
-      h.energy -= COST.mission;
+      h.energy -= missionCost(h);
       h.missions++;
       const clash = (h.trait === 'idealista' && m.kind === 'mercenaria') || (h.trait === 'ambicioso' && m.kind === 'altruista');
       shift(h, lean, (success ? 2 : -5) - (clash ? 4 : 0));
@@ -197,8 +220,8 @@
         } else text += ` ${enemy.hero.name} está preso.`;
       }
     } else {
-      s.rep = Math.max(0, s.rep - 3);
-      const hurt = team.filter(() => rand(s) < 0.4);
+      if (!team.some((h) => h.perk === 'fuga')) s.rep = Math.max(0, s.rep - 3);
+      const hurt = team.filter((h) => rand(s) < 0.4 && h.perk !== 'reconstruida');
       hurt.forEach((h) => (h.injured = 2));
       text = `Falha em "${m.title}".` + (hurt.length ? ` Feridos: ${hurt.map((h) => h.name).join(', ')}.` : '');
     }
@@ -362,7 +385,7 @@
   }
 
   const Game = {
-    MEALS, COST, ROOM_MAX, newGame, successChance, teamStats, alignLabel, canAct, capacity,
+    MEALS, COST, ROOM_MAX, newGame, missionCost, successChance, teamStats, alignLabel, canAct, capacity,
     runMission, explore, recruit, answer, act, train, spendPoint, upgrade, upgradeCost, endDay, load,
   };
   if (typeof module !== 'undefined') module.exports = Game;
